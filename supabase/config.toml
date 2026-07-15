@@ -1,0 +1,8 @@
+project_id = "wqzbplyfzmusqdbcxbvg"
+
+[auth]
+enable_signup = true
+enable_confirmations = false
+
+[auth.email]
+enable_confirmations = false
