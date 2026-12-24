@@ -44,7 +44,6 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
-
 const SECURITY_HEADERS: Record<string, string> = {
   "content-security-policy": [
     "default-src 'self'",
@@ -77,12 +76,40 @@ function withSecurityHeaders(response: Response): Response {
   });
 }
 
+// The browser bundle only sees VITE_* vars baked in at build time. If the
+// host defines the Supabase config under the server-side names instead,
+// inject the *public* config (URL + publishable key — public by design)
+// into the HTML so the client can initialise. A secret key is never sent.
+async function withPublicSupabaseConfig(response: Response): Promise<Response> {
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.includes("text/html")) return response;
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const publishableKey =
+    process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !publishableKey || publishableKey.startsWith("sb_secret_")) return response;
+  const html = await response.text();
+  if (!html.includes("</body>")) {
+    return new Response(html, { status: response.status, headers: response.headers });
+  }
+  const config = JSON.stringify({ url, publishableKey }).replace(/</g, "\\u003c");
+  const script = `<script>window.__RESUMEACE_SUPABASE__=${config};document.currentScript.remove()</script>`;
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  return new Response(html.replace("</body>", `${script}</body>`), {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response));
+      return withSecurityHeaders(
+        await withPublicSupabaseConfig(await normalizeCatastrophicSsrResponse(response)),
+      );
     } catch (error) {
       console.error(error);
       return withSecurityHeaders(

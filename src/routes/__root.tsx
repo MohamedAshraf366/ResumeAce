@@ -109,12 +109,47 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  // Public Supabase config for the browser bundle. VITE_* vars are baked in
+  // at build time; when the host only defines the server-side names
+  // (SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY), SSR forwards the public pair
+  // (publishable key only — never a secret key) so the client can init.
+  // On the client, read back what the inline script set so hydration matches.
+  const injected =
+    typeof window !== "undefined"
+      ? (
+          window as unknown as {
+            __RESUMEACE_SUPABASE__?: { url?: string; publishableKey?: string };
+          }
+        ).__RESUMEACE_SUPABASE__
+      : undefined;
+  const url =
+    injected?.url ||
+    (typeof process !== "undefined"
+      ? process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
+      : undefined);
+  const publishableKey =
+    injected?.publishableKey ||
+    (typeof process !== "undefined"
+      ? process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY
+      : undefined);
+  const publicConfig =
+    url && publishableKey && !publishableKey.startsWith("sb_secret_")
+      ? JSON.stringify({ url, publishableKey }).replace(/</g, "\\u003c")
+      : null;
   return (
     <html lang="en">
       <head>
         <HeadContent />
       </head>
       <body>
+        {publicConfig ? (
+          <script
+            suppressHydrationWarning
+            dangerouslySetInnerHTML={{
+              __html: `window.__RESUMEACE_SUPABASE__=${publicConfig}`,
+            }}
+          />
+        ) : null}
         {children}
         <Scripts />
       </body>
