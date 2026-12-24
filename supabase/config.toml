@@ -1,6 +1,7 @@
 project_id = "wqzbplyfzmusqdbcxbvg"
 
 [auth]
+minimum_password_length = 8
 enable_signup = true
 enable_confirmations = false
 

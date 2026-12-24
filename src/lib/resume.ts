@@ -235,7 +235,7 @@ export function downloadResumePdf(title: string, c: ResumeContent, template: Pdf
 
 
   // Links row (clickable)
-  const links = (c.links ?? []).filter((l) => l.url?.trim());
+  const links = (c.links ?? []).filter((l) => /^(https?:|mailto:)/i.test(l.url?.trim() ?? ""));
   if (links.length) {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9.5);

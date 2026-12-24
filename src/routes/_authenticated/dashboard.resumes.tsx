@@ -135,7 +135,8 @@ function ResumesPage() {
       const to = from + PAGE_SIZE - 1;
       let q = supabase.from("resumes").select("*", { count: "exact" });
       if (search.q.trim()) {
-        const term = `%${search.q.trim()}%`;
+        const escaped = search.q.trim().replace(/[%_,()\\"]/g, "\\$&");
+        const term = `%${escaped}%`;
         q = q.or(`title.ilike.${term},target_role.ilike.${term}`);
       }
       if (status !== "all") q = q.eq("status", status as Status);
